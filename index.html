@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solved MTT hands</title>
+<meta name="description" content="Search solved poker tournament hands by line, position, stack and format. Ranges, EV and equity for every solved decision.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light;--bg:#fbfbfc;--panel:#fff;--ink:#16191d;--muted:#6d747d;--line:#e3e5e8;--soft:#f3f4f5;--acc:#1899b2;--f:#dfe2e5;--c:#a9dbb1;--r:#f4bab2;--r2:#ec8f80;--j:#cd9fdc}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f1012;--panel:#1a1b1e;--ink:#eceef0;--muted:#969ca5;--line:#2d2f34;--soft:#232529;--acc:#35b8d2;--f:#33557a;--c:#2f7d45;--r:#c04545;--r2:#972f2f;--j:#8a3346}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Inter",system-ui,sans-serif}
+main{max-width:1080px;margin:0 auto;padding:28px 24px 56px}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}h1{font-size:26px;margin:0}
+button,select,input{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px}button{cursor:pointer}
+button:hover,select:hover{border-color:var(--muted)}:is(button,select,input,a):focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+#q{width:100%;font-size:17px;padding:12px 16px}.filters{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0;align-items:center}
+#count{color:var(--muted);margin-left:auto}h2{font-size:16px;margin:26px 0 8px}h2 span{color:var(--muted);font-weight:400;margin-left:6px}
+.rows{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+a.row{display:grid;grid-template-columns:64px minmax(0,1fr) 62px 104px 230px;gap:16px;align-items:center;padding:12px 16px;color:inherit;text-decoration:none;border-top:1px solid var(--line)}a.row:first-child{border:0}
+a.row:hover{background:var(--soft)}a.row:focus-visible{outline-offset:-2px}.hand{font-size:18px;font-weight:700}.num{font-family:"JetBrains Mono",monospace;text-align:right}small{color:var(--muted);font-size:13px;display:block}
+.bar{display:flex;height:10px;border-radius:3px;overflow:hidden;background:var(--soft);margin-top:4px}.bar i{display:block}.none{color:var(--muted);padding:28px 0}
+@media(max-width:760px){a.row{grid-template-columns:52px minmax(0,1fr) 56px;gap:4px 12px}a.row .ev{display:none}a.row .ans{grid-column:2/4}}
+</style>
+</head>
+<body><main>
+<header><h1>Solved MTT hands</h1><button id="theme">Dark</button></header>
+<input id="q" type="search" placeholder="Search a hand or a line: A7s, BTN vs CO, 4-bet, final table" aria-label="Search hands" autocomplete="off">
+<div class="filters"><select id="g" aria-label="Line"></select><select id="p" aria-label="Position"></select><select id="b" aria-label="Stack"></select><select id="t" aria-label="Format"></select><select id="l" aria-label="Players left"></select><button id="clear" hidden>Clear</button><span id="count" aria-live="polite"></span></div>
+<div id="list"></div><button id="more" style="margin-top:16px" hidden>Show more</button>
+</main>
+<script>
+const H=[{"u":"a7s-btn-vs-co-open-24bb-33-pko","h":"A7s","s":"BTN vs CO open","g":"Facing an open","p":"BTN","vs":"CO","bb":23.9,"e":"$33 PKO","t":"PKO","left":16,"ft":false,"a":[["fold","f",0.0,0.0],["call","c",0.1806,0.416],["raise to 5bb","r",0.8194,0.437],["all-in","j",0.0,-0.075]]},{"u":"88-bb-vs-co-open-btn-3-bet-sb-4-bet-66bb-25-pko","h":"88","s":"BB vs CO open, BTN 3-bet, SB 4-bet","g":"Facing a 4-bet","p":"BB","vs":"CO","bb":65.7,"e":"$25 PKO","t":"PKO","left":3076,"ft":false,"a":[["fold","f",1.0,0.0],["call","c",0.0,-0.671],["all-in","j",0.0,-2.253]]}],ORDER=["First in","Facing limps","Facing an open","Facing a 3-bet","Facing a 4-bet","Facing a 5-bet or more","Facing an all-in"],$=i=>document.getElementById(i),e=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt()+';');
+const STACK=[['Under 15bb',0,15],['15 to 25bb',15,25],['25 to 40bb',25,40],['40 to 70bb',40,70],['70bb and up',70,1e9]],LEFT=[['Final table',h=>h.ft],['Up to 100 left',h=>!h.ft&&h.left<=100],['Over 100 left',h=>!h.ft&&h.left>100]],POS=['UTG','EP','MP1','MP','MP2','HJ','CO','BTN','SB','BB'];
+const BB=h=>h.bb<20?h.bb:Math.round(h.bb);
+const TEST={g:(h,v)=>h.g==v,p:(h,v)=>h.p==v,b:(h,v)=>{const x=STACK.find(s=>s[0]==v);return h.bb>=x[1]&&h.bb<x[2]},t:(h,v)=>h.t==v,l:(h,v)=>LEFT.find(x=>x[0]==v)[1](h)};
+const OPT={g:['All lines',ORDER],p:['All positions',POS],b:['All stacks',STACK.map(x=>x[0])],t:['PKO and vanilla',['PKO','Vanilla']],l:['Any players left',LEFT.map(x=>x[0])]};
+const clean=s=>s.toLowerCase().replace(/-/g,'').replace(/[^a-z0-9$.]+/g,' ').trim(),ALIAS={BTN:'btn bu button',CO:'co cutoff',HJ:'hj hijack',SB:'sb small blind',BB:'bb big blind'};
+for(const h of H){const s=[h.h,h.s,h.g,h.e,h.t,BB(h)+'bb',h.ft?'final table ft':h.left+' left',ALIAS[h.p]||''].join(' ');h.w=(clean(s)+(/all-in/.test(h.s)?' jam shove allin':'')+(h.h.length==2?' pair':h.h[2]=='s'?' suited':' offsuit')+(h.g=='First in'?' rfi open':'')).split(' ')}
+const hit=(h,q)=>q.every(w=>h.w.some(x=>x.startsWith(w)));
+const seat=w=>POS.find(p=>(ALIAS[p]||p.toLowerCase()).split(' ')[0]==w||(ALIAS[p]||'').split(' ').includes(w)&&w!='blind');
+let shown=200;
+const get=()=>({q:$('q').value,...Object.fromEntries(Object.keys(OPT).map(k=>[k,$(k).value]))});
+const find=f=>{const q=clean(f.q).replace(/\ball in\b/g,'allin').replace(/\b([345]) bet\b/g,'$1bet').split(' ').filter(Boolean);const v=q.indexOf('vs'),me=v>0&&seat(q[v-1]);return H.filter(h=>hit(h,q)&&(!me||h.p==me)&&Object.keys(OPT).every(k=>!f[k]||TEST[k](h,f[k])))};
+const row=h=>{const m=[...h.a].sort((a,b)=>b[2]-a[2]).filter(a=>a[2]>=.005).slice(0,2);return`<a class="row" href="hands/${h.u}/${location.protocol=='file:'?'index.html':''}"><span class="hand">${e(h.h)}</span><span>${e(h.s)}<small>${e(h.e)}</small></span><span class="num">${BB(h)}bb</span><span class="ev"><small>${h.ft?'Final table':h.left.toLocaleString('en')+' left'}</small></span><span class="ans">${m.map(a=>e(a[0][0].toUpperCase()+a[0].slice(1))+' '+Math.round(a[2]*100)+'%').join(', ')}<span class="bar">${h.a.map(a=>`<i style="width:${a[2]*100}%;background:var(--${a[1]})"></i>`).join('')}</span></span></a>`};
+function draw(){const f=get(),L=find(f),on=Object.values(f).some(Boolean);let h='';
+  for(const g of ORDER){const all=L.filter(x=>x.g==g),r=L.slice(0,shown).filter(x=>x.g==g);if(r.length)h+=`<h2>${g}<span>${all.length}</span></h2><div class="rows">${r.map(row).join('')}</div>`}
+  $('list').innerHTML=h||'<p class="none">No hand like this yet. Try fewer filters.</p>';$('count').textContent=L.length+(L.length==1?' hand':' hands');$('clear').hidden=!on;$('more').hidden=L.length<=shown;
+  const u=new URLSearchParams(Object.entries(f).filter(x=>x[1]));history.replaceState(null,'',u.size?'?'+u:location.pathname)}
+const start=new URLSearchParams(location.search);
+for(const[k,[all,v]]of Object.entries(OPT)){const has=v.filter(x=>H.some(h=>TEST[k](h,x)));$(k).innerHTML=`<option value="">${all}</option>`+has.map(x=>`<option>${x}</option>`).join('');if(has.includes(start.get(k)))$(k).value=start.get(k);$(k).onchange=()=>{shown=200;draw()}}
+$('q').value=start.get('q')||'';$('q').oninput=()=>{shown=200;draw()};$('more').onclick=()=>{shown+=200;draw()};
+$('clear').onclick=()=>{$('q').value='';for(const k in OPT)$(k).value='';draw();$('q').focus()};
+let dark=false;try{dark=!!localStorage.hrcDark}catch{}const theme=()=>{document.documentElement.dataset.theme=dark?'dark':'light';$('theme').textContent=dark?'Light':'Dark';try{localStorage.hrcDark=dark?1:''}catch{}};theme();$('theme').onclick=()=>{dark=!dark;theme()};
+draw();
+</script></body></html>
