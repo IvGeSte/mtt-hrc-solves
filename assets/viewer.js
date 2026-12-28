@@ -57,12 +57,12 @@ function spotName(i){const A=T.act[i],{a}=story(i);let k=-1;a.forEach((x,j)=>{if
   for(const x of a.slice(k+1)){const l=r.at(-1);if(l&&l.t==x.t&&x.k==2)l.p.push(M.pos[x.p]);else r.push({p:[M.pos[x.p]],t:x.t,k:x.k})}
   const st=T.street[i];if(st)return M.pos[A]+' on the '+STREET[st].toLowerCase();
   return M.pos[A]+own+(r.length?' vs '+r.map(x=>x.p.join(', ')+' '+x.t).join(' - '):' · RFI')}
-const OK=new Uint8Array(M.n).fill(1),all=!M.root||M.cut;
+const OK=new Uint8Array(M.n).fill(1),all=!!M.cut;
 if(!all){const good=new Set(M.good);for(let i=0;i<M.n;i++)OK[i]=i<M.root||i>=M.rootEnd?0:i==M.root?1:OK[T.par[i]]&&(T.typ[i]!=1||(T.street[i]?T.smp[i]>=M.floor:good.has(i)))}
 let solved=0;for(let i=0;i<M.n;i++)solved+=OK[i]&&T.typ[i]==1&&!T.street[i];
 const whyNot=i=>solved==1?`Only the ${M.pos[T.act[M.root]]}'s decision was solved in this sim, so nothing else can be opened.`:
   i<M.root||i>=M.rootEnd?`Not solved. This sim was solved from the ${M.pos[T.act[M.root]]}'s decision onwards.`:'Too rare in this solve: it got too little solver time to trust, so it can\'t be opened.';
-const quality=i=>M.locked?.includes(i)?'This range was fixed by hand in HRC.':M.own&&i==M.start?'':M.own&&i>M.start&&i<M.own?'Solved together with the main spot but with less solver time: small EV differences are rough.':!M.root||i==M.root||M.cut&&T.smp[i]>=1e9?'':M.root!=(M.start??M.root)?(i>M.root&&i<M.rootEnd?`Solved in one run from the ${M.pos[T.act[M.root]]}'s decision, not on its own: small EV differences are rough.`:`Not solved: the run starts at the ${M.pos[T.act[M.root]]}'s decision, so this range is only a quick first guess.`):i>M.root&&i<M.rootEnd?'Solved together with the main spot but with less solver time: small EV differences are rough.':'Not solved: this seat acts before the main spot, so its range is only a quick first guess.';
+const quality=i=>M.locked?.includes(i)?'This range was fixed by hand in HRC.':M.own&&i==M.start?'':M.own&&i>M.start&&i<M.own?'Solved together with the main spot but with less solver time: small EV differences are rough.':i==M.root||M.cut&&T.smp[i]>=1e9?'':M.root!=(M.start??M.root)?(i>M.root&&i<M.rootEnd?`Solved in one run from the ${M.pos[T.act[M.root]]}'s decision, not on its own: small EV differences are rough.`:`Not solved: the run starts at the ${M.pos[T.act[M.root]]}'s decision, so this range is only a quick first guess.`):i>M.root&&i<M.rootEnd?'Solved together with the main spot but with less solver time: small EV differences are rough.':'Not solved: this seat acts before the main spot, so its range is only a quick first guess.';
 
 function go(i,c){if(!OK[i])return;node=i;view=vs=-1;const L=kids(i);
   if(c!=null)pick=c;else if(L.length){let b=L[0];if(T.pi[i]>=0){const h=T.act[i]==M.hero?hand:-1,t=total(i);let m=-1;L.forEach((x,j)=>{const v=h>=0?F(i,h,j):kind(x)==0?0:t[j];if(v>m){m=v;b=x}})}pick=b}else pick=-1;
