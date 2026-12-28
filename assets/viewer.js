@@ -8,7 +8,7 @@ const kids=i=>kid[i]||[],HI=Object.fromEntries(M.hands.map((h,i)=>[h,i])),CO=M.h
 const STREET=['Preflop','Flop','Turn','River'],esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt()+';');
 const bb=x=>{const v=x/M.bb;return(v>=100?v.toFixed(0):v.toFixed(v<10?2:1).replace(/\.?0+$/,''))+'bb'};
 const pct=x=>!isFinite(x)?'–':x>0&&x<.001?'<0.1%':(x*100).toFixed(x<.0995&&x>0?1:0)+'%';
-const usd=(x,s)=>!isFinite(x)?'–':(x<-.004?'−':s&&x>.004?'+':'')+'$'+Math.abs(x).toFixed(2);
+const usd=(x,s)=>!isFinite(x)?'–':(x<-.004?'−':s&&x>.004?'+':'')+(window.M.cur||'$')+Math.abs(x).toFixed(2);
 let node=M.start??M.root,pick=-1,view=-1,vs=-1,mode='s',unit='%',hand=HI[M.hand]??HI.AA;
 
 const path=i=>{const r=[i];while(i>0)r.unshift(i=T.par[i]);return r};
@@ -81,8 +81,8 @@ function draw(){
   if(vs<0||vs==view)vs=s.top>=0&&s.top!=view&&!s.out[s.top]?s.top:s.acted.find(p=>p!=view&&!s.out[p])??-1;
   const full=path(node),fut=end?[]:ahead();let h='',st=0;
   const step=(n,on,cls)=>{if(T.street[n]>st){st=T.street[n];h+=`<div class="gap">${STREET[st]}</div>`}const x=state(n);
-    const no=!OK[n];h+=`<div class="step ${cls} ${no?'lock':''}" ${no?`data-lock="${n}"`:''}><button class="h" ${no?'aria-disabled="true"':''} data-go="${n}" ${on!=null?`data-c="${on}"`:''}><b>${M.pos[T.act[n]]}${no?LOCK:''}</b><span class="num">${Math.round(x.st[T.act[n]]/M.bb)}</span></button>`+kids(n).map(c=>`<button ${no?'aria-disabled="true"':''} data-go="${n}" data-c="${c}" class="${c==on?'on':''}"><i class="sw" style="background:${colour(n,c)}"></i>${short(n,c,x)}</button>`).join('')+'</div>'};
-  full.forEach((n,k)=>{if(T.typ[n]==1)step(n,n==node?pick:full[k+1],n==node?'now':'')});
+    const no=!OK[n];h+=`<div class="step ${cls} ${no?'lock':''}" ${no?`data-lock="${n}"`:''}><button class="h" ${no?'aria-disabled="true"':''} data-go="${n}" ${on!=null?`data-c="${on}"`:''}><b>${M.pos[T.act[n]]}${no?LOCK:''}</b><span class="num">${Math.round(x.st[T.act[n]]/M.bb)}</span></button>`+kids(n).map(c=>`<button ${no?'aria-disabled="true"':''} data-go="${n}" data-c="${c}" class="${c==on?'on':''}" ${c==on&&cls=='past'?`style="background:${colour(n,c)}"`:''}><i class="sw" style="background:${colour(n,c)}"></i>${short(n,c,x)}</button>`).join('')+'</div>'};
+  full.forEach((n,k)=>{if(T.typ[n]==1)step(n,n==node?pick:full[k+1],n==node?'now':'past')});
   fut.forEach((n,k)=>{if(T.typ[n]==1&&T.street[n]==T.street[node])step(n,null,'later')});
   const last=end?node:fut.at(-1);
   if(last!=null&&T.typ[last]==2)h+=`<div class="step ${end?'now':'later'} ${OK[last]?'':'lock'}" ${OK[last]?'':`data-lock="${last}"`}><button class="h" data-go="${last}"><b>${T.street[last]?STREET[T.street[last]]:'Result'}${OK[last]?'':LOCK}</b></button></div>`;
@@ -93,7 +93,7 @@ function draw(){
   $('legend').innerHTML=L.map((c,j)=>`<button data-go="${node}" data-c="${c}" class="${c==pick&&mode=='e'?'on':''}"><i class="sw" style="background:${colour(node,c)}"></i>${short(node,c,s)}<span class="num">${isFinite(t[j])?(t[j]*100).toFixed(1)+'%':'–'}</span></button>`).join('');
   const strat=pre&&view==A,m=mode=='e'&&!strat?'s':mode,live=[...new Set([...s.acted,...(A>=0?[A]:[])])].filter(p=>!s.out[p]),opp=live.filter(p=>p!=view);
   $('mode').innerHTML=(strat?btn('mode','e','EV',m=='e'):'')+btn('mode','q','Equity',m=='q')+btn('mode','s',strat?'Strategy':'Range',m=='s');
-  $('unit').hidden=m!='e';$('unit').innerHTML=btn('unit','%','%',unit=='%')+btn('unit','$','$',unit=='$');
+  $('unit').hidden=m!='e';$('unit').innerHTML=btn('unit','%','%',unit=='%')+btn('unit','$',M.cur||'$',unit=='$');
   $('opp').hidden=!(live.length>1&&(end||T.street[node]||m=='q'&&opp.length>1));
   $('opp').innerHTML=end||T.street[node]?live.map(p=>btn('view',p,M.pos[p],p==view)).join(''):opp.map(p=>btn('vs',p,'vs '+M.pos[p],p==vs)).join('');
   grid(m,strat);
@@ -120,7 +120,7 @@ function tip(i,el){
   if(T.typ[node]==1&&T.pi[node]>=0&&view==A){
     if(reach(A,node)[i]<.0005)h+=`<div class="l">${M.pos[A]} never has ${H} here.</div>`;
     let b=0;L.forEach((c,j)=>{if(F(node,i,j)>F(node,i,b))b=j});
-    L.forEach((c,j)=>{const v=EV(node,i,j),w=`${(F(node,i,j)*100).toFixed(1)}% ${words(node,c,s)}`;h+=`<div>${j==b?`<b>${w}</b>`:w}</div><div class="l">${sg(v/UNIT)}% table equity <span class="num ${v>.004?'g':v<-.004?'b':''}">${sg(v)}$</span></div>`})}
+    L.forEach((c,j)=>{const v=EV(node,i,j),w=`${(F(node,i,j)*100).toFixed(1)}% ${words(node,c,s)}`;h+=`<div>${j==b?`<b>${w}</b>`:w}</div><div class="l">${sg(v/UNIT)}% table equity <span class="num ${v>.004?'g':v<-.004?'b':''}">${sg(v)}${M.cur||'$'}</span></div>`})}
   const o=s.acted.filter(p=>p!=view&&!s.out[p]);
   for(const p of o)h+=`<div>${pct(equity(i,reach(p,node)))} equity against ${M.pos[p]}</div>`;
   if(!o.length&&!(T.pi[node]>=0))h+=`<div>${pct(reach(view,node)[i])} still in the range</div>`;
@@ -168,9 +168,9 @@ function replies(s,pre,A){
   const card=(t,b,c='')=>`<div class="card ${c}"><h3>${t}</h3>${b}</div>`,T1=x=>`<table>${x}</table>`;
   $('set').innerHTML=card('Stacks and players',T1(M.pos.map((p,i)=>`<tr title="${esc(M.names[i])}"><td class="p">${p}</td><td class="num">${big(M.stacks[i])}</td><td class="num m">${(M.stacks[i]/M.bb).toFixed(1)}bb</td></tr>`).join('')))+
     (M.bounties.length?card('Bounty (paid part)',T1(M.pos.map((p,i)=>`<tr><td class="p">${p}</td><td class="num">${usd(M.bounties[i])}</td></tr>`).join(''))):'')+
-    card('Payouts','<div class="scroll">'+T1(Object.entries(M.prizes).map(([k,v])=>`<tr><td class="p">${esc(k)}.</td><td class="num">$${big(v)}</td><td class="num m">${(v/sum*100).toFixed(1)}%</td></tr>`).join(''))+'</div>')+
+    card('Payouts','<div class="scroll">'+T1(Object.entries(M.prizes).map(([k,v])=>`<tr><td class="p">${esc(k)}.</td><td class="num">${M.cur||'$'}${big(v)}</td><td class="num m">${(v/sum*100).toFixed(1)}%</td></tr>`).join(''))+'</div>')+
     (rk.length?card('Worth now (rank)',T1(rk.map(([v,i],k)=>`<tr><td>${ord(k+1)}</td><td class="p" style="text-align:left">${M.pos[i]}</td><td class="num">${usd(v)}</td></tr>`).join(''))):'')+
-    card('Tournament',T1(row('Players left',all.length)+row('Average',n2(avg)+'bb')+row('Prizes left','$'+big(sum))+row('Blinds',big(M.sb)+'/'+big(M.bb))+row('Ante',big(M.ante)+' ('+n2(M.ante)+'bb)')),'w2')+
+    card('Tournament',T1(row('Players left',all.length)+row('Average',n2(avg)+'bb')+row('Prizes left',(M.cur||'$')+big(sum))+row('Blinds',big(M.sb)+'/'+big(M.bb))+row('Ante',big(M.ante)+' ('+n2(M.ante)+'bb)')),'w2')+
     card('Format',T1(row('Model',G.others?'Multi-table ICM':M.model=='icm'?'ICM':M.model)+row('Max players in a pot',G.max??'–')+row('Ante',M.anteType=='REGULAR'?'everyone':'big blind')+row('Bounty',M.bounties.length?(G.bounty||'yes')+(G.pf?', '+G.pf*100+'% paid':''):'none')+row('Hand groups after the flop',(G.buckets||[]).join(' / ')||'–')+row('Flop bets',G.bet||'–')+row('Raise',G.raise||'–')),'w2');
   if(M.dl){const d=$('dl');d.href=encodeURIComponent(M.dl[0]);d.download=M.dl[0];d.title=M.dl[0];d.textContent='Download sim ('+(M.dl[1]>=1e9?(M.dl[1]/1e9).toFixed(1)+' GB':Math.ceil(M.dl[1]/1e6)+' MB')+')'}else $('dl').remove();
   if(M.files?.length)$('files').innerHTML=M.files.map(f=>`<a ${location.protocol=='file:'?`href="${encodeURI(M.src)}${encodeURIComponent(f[0])}" target="_blank"`:'style="color:inherit"'}>${esc(f[0])}<span class="num">${f[1]>=1e6?(f[1]/1e6).toFixed(1)+' MB':Math.ceil(f[1]/1e3)+' KB'}</span></a>`).join('')+(M.pics||[]).map(p=>`<img src="${p}" alt="" style="width:100%;margin-top:10px;border-radius:6px">`).join('');else $('filebox').remove();
