@@ -62,7 +62,7 @@ if(!all){const good=new Set(M.good);for(let i=0;i<M.n;i++)OK[i]=i<M.root||i>=M.r
 let solved=0;for(let i=0;i<M.n;i++)solved+=OK[i]&&T.typ[i]==1&&!T.street[i];
 const whyNot=i=>solved==1?`Only the ${M.pos[T.act[M.root]]}'s decision was solved in this sim, so nothing else can be opened.`:
   i<M.root||i>=M.rootEnd?`Not solved. This sim was solved from the ${M.pos[T.act[M.root]]}'s decision onwards.`:'Too rare in this solve: it got too little solver time to trust, so it can\'t be opened.';
-const quality=i=>M.locked?.includes(i)?'This range was fixed by hand in HRC.':M.own&&i==M.start?'':M.own&&i>M.start&&i<M.own?'Solved together with the main spot but with less solver time: small EV differences are rough.':i==M.root||M.cut&&T.smp[i]>=1e9?'':M.root!=(M.start??M.root)?(i>M.root&&i<M.rootEnd?`Solved in one run from the ${M.pos[T.act[M.root]]}'s decision, not on its own: small EV differences are rough.`:`Not solved: the run starts at the ${M.pos[T.act[M.root]]}'s decision, so this range is only a quick first guess.`):i>M.root&&i<M.rootEnd?'Solved together with the main spot but with less solver time: small EV differences are rough.':'Not solved: this seat acts before the main spot, so its range is only a quick first guess.';
+const quality=i=>M.locked?.includes(i)?'This range was fixed by hand in HRC.':M.fine&&i<M.rootEnd&&(i<M.fine[0]||i>=M.fine[1])?`Rough solve (CI ${M.ci[0]}): the range is good, but exact mixes and small EV differences are not. Click ${$('mine').textContent} for the decision solved to CI ${M.ci[1]}.`:M.cut&&i!=M.start&&T.smp[i]<1e9?'Solved with less solver time: small EV differences are rough.':M.cut||i>=M.root&&i<M.rootEnd?'':'Not solved: this seat acts before the solved part, so its range is only a quick first guess.';
 
 function go(i,c){if(!OK[i])return;node=i;view=vs=-1;const L=kids(i);
   if(c!=null)pick=c;else if(L.length){let b=L[0];if(T.pi[i]>=0){const h=T.act[i]==M.hero?hand:-1,t=total(i);let m=-1;L.forEach((x,j)=>{const v=h>=0?F(i,h,j):kind(x)==0?0:t[j];if(v>m){m=v;b=x}})}pick=b}else pick=-1;
@@ -177,7 +177,7 @@ function replies(s,pre,A){
 })();
 const theme=d=>{document.documentElement.dataset.theme=d?'dark':'light';$('theme').textContent=d?'Light':'Dark';try{localStorage.hrcDark=d?1:''}catch{}};
 let dark=false;try{dark=!!localStorage.hrcDark}catch{}theme(dark);$('theme').onclick=()=>theme(dark=!dark);
-$('first').hidden=!all&&solved==1;if(!all)$('first').textContent='First solved seat';$('first').onclick=()=>go(all?0:M.root);$('mine').onclick=()=>{hand=HI[M.hand]??hand;go(M.start??M.root)};
+$('first').hidden=!all;$('first').onclick=()=>go(0);$('mine').onclick=()=>{hand=HI[M.hand]??hand;go(M.start??M.root)};
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.go)go(+d.go,d.c?+d.c:null);else if(d.seat){const[i,c]=seat(+d.seat);if(i!=null)go(i,c)}else if(d.hand){hand=+d.hand;draw()}
   else if(d.mode){mode=d.mode;draw()}else if(d.unit){unit=d.unit;draw()}else if(d.view){view=+d.view;vs=-1;draw()}else if(d.vs){vs=+d.vs;draw()}});
