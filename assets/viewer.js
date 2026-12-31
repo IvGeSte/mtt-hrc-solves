@@ -62,7 +62,7 @@ if(!all){const good=new Set(M.good);for(let i=0;i<M.n;i++)OK[i]=i<M.root||i>=M.r
 let solved=0;for(let i=0;i<M.n;i++)solved+=OK[i]&&T.typ[i]==1&&!T.street[i];
 const whyNot=i=>solved==1?`Only the ${M.pos[T.act[M.root]]}'s decision was solved in this sim, so nothing else can be opened.`:
   i<M.root||i>=M.rootEnd?`Not solved. This sim was solved from the ${M.pos[T.act[M.root]]}'s decision onwards.`:'Too rare in this solve: it got too little solver time to trust, so it can\'t be opened.';
-const quality=i=>M.locked?.includes(i)?'This range was fixed by hand in HRC.':M.fine&&i<M.rootEnd&&(i<M.fine[0]||i>=M.fine[1])?`Rough solve (CI ${M.ci[0]}): the range is good, but exact mixes and small EV differences are not. Click ${$('mine').textContent} for the decision solved to CI ${M.ci[1]}.`:M.cut&&i!=M.start&&T.smp[i]<1e9?'Solved with less solver time: small EV differences are rough.':M.cut||i>=M.root&&i<M.rootEnd?'':'Not solved: this seat acts before the solved part, so its range is only a quick first guess.';
+const quality=i=>M.locked?.includes(i)?'Nodelock: part of this range was fixed by hand, so a hand can skip an option even when its EV looks higher.':M.fine&&i<M.rootEnd&&(i<M.fine[0]||i>=M.fine[1])?`Rough solve (CI ${M.ci[0]}): the range is good, but exact mixes and small EV differences are not. Click ${$('mine').textContent} for the decision solved to CI ${M.ci[1]}.`:M.cut&&i!=M.start&&T.smp[i]<1e9?'Solved with less solver time: small EV differences are rough.':M.cut||i>=M.root&&i<M.rootEnd?'':'Not solved: this seat acts before the solved part, so its range is only a quick first guess.';
 
 function go(i,c){if(!OK[i])return;node=i;view=vs=-1;const L=kids(i);
   if(c!=null)pick=c;else if(L.length){let b=L[0];if(T.pi[i]>=0){const h=T.act[i]==M.hero?hand:-1,t=total(i);let m=-1;L.forEach((x,j)=>{const v=h>=0?F(i,h,j):kind(x)==0?0:t[j];if(v>m){m=v;b=x}})}pick=b}else pick=-1;
@@ -74,6 +74,9 @@ function seat(p){if(T.typ[node]==1&&T.act[node]==p)return[];
   const a=path(node).filter(n=>n!=node&&T.act[n]==p&&T.typ[n]==1);if(a.length){const n=a.at(-1);return[n,path(node)[path(node).indexOf(n)+1]]}return[]}
 
 const LOCK='<svg width="9" height="11" viewBox="0 0 9 11" style="margin-left:4px" aria-label="locked"><path d="M2.2 5V3.2a2.3 2.3 0 0 1 4.6 0V5" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x=".8" y="5" width="7.4" height="5.4" rx="1" fill="currentColor"/></svg>';
+const NL=(n,c)=>{const k=M.locked?.indexOf(n)??-1,on=k<0?[]:M.lockOn?.[k]??[];if(k<0||c!=null&&!on.includes(kids(n).indexOf(c)))return'';
+  const say=on.map(j=>{const r=T.pi[n]<0?[]:M.hands.filter((h,i)=>F(n,i,j)>.0005);return short(n,kids(n)[j],state(n))+(r.length&&r.length<13?' only with '+r.join(', '):'')}).join('; ');
+  return`<svg class="nlk" width="11" height="13" viewBox="0 0 11 13" role="img" aria-label="Range fixed by hand"><title>Nodelock, fixed by hand: ${say}</title><path d="M3 6V4a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="#8a6410" stroke-width="1.6"/><rect x="1" y="5.6" width="9" height="6.8" rx="1.3" fill="#efb52c" stroke="#8a6410"/></svg>`};
 const btn=(a,v,l,on)=>`<button data-${a}="${v}" aria-pressed="${!!on}">${l}</button>`;
 function draw(){
   const s=state(node),end=T.typ[node]==2,A=end?-1:T.act[node],pre=!end&&T.pi[node]>=0,L=kids(node),t=end?[]:total(node);
@@ -81,7 +84,7 @@ function draw(){
   if(vs<0||vs==view)vs=s.top>=0&&s.top!=view&&!s.out[s.top]?s.top:s.acted.find(p=>p!=view&&!s.out[p])??-1;
   const full=path(node),fut=end?[]:ahead();let h='',st=0;
   const step=(n,on,cls)=>{if(T.street[n]>st){st=T.street[n];h+=`<div class="gap">${STREET[st]}</div>`}const x=state(n);
-    const no=!OK[n];h+=`<div class="step ${cls} ${no?'lock':''}" ${no?`data-lock="${n}"`:''}><button class="h" ${no?'aria-disabled="true"':''} data-go="${n}" ${on!=null?`data-c="${on}"`:''}><b>${M.pos[T.act[n]]}${no?LOCK:''}</b><span class="num">${Math.round(x.st[T.act[n]]/M.bb)}</span></button>`+kids(n).map(c=>`<button ${no?'aria-disabled="true"':''} data-go="${n}" data-c="${c}" class="${c==on?'on':''}" ${c==on&&cls=='past'?`style="background:${colour(n,c)}"`:''}><i class="sw" style="background:${colour(n,c)}"></i>${short(n,c,x)}</button>`).join('')+'</div>'};
+    const no=!OK[n];h+=`<div class="step ${cls} ${no?'lock':''}" ${no?`data-lock="${n}"`:''}><button class="h" ${no?'aria-disabled="true"':''} data-go="${n}" ${on!=null?`data-c="${on}"`:''}><b>${M.pos[T.act[n]]}${no?LOCK:''}${NL(n)}</b><span class="num">${Math.round(x.st[T.act[n]]/M.bb)}</span></button>`+kids(n).map(c=>`<button ${no?'aria-disabled="true"':''} data-go="${n}" data-c="${c}" class="${c==on?'on':''}" ${c==on&&cls=='past'?`style="background:${colour(n,c)}"`:''}><i class="sw" style="background:${colour(n,c)}"></i>${short(n,c,x)}${NL(n,c)}</button>`).join('')+'</div>'};
   full.forEach((n,k)=>{if(T.typ[n]==1)step(n,n==node?pick:full[k+1],n==node?'now':'past')});
   fut.forEach((n,k)=>{if(T.typ[n]==1&&T.street[n]==T.street[node])step(n,null,'later')});
   const last=end?node:fut.at(-1);
@@ -90,7 +93,7 @@ function draw(){
   $('line').innerHTML=h;const nw=$('line').querySelector('.now');if(nw)$('line').scrollLeft=nw.offsetLeft-$('line').offsetLeft-420;
   const q=end?'':T.street[node]?'After the flop the file has no board: these are averages over all boards and hands. The grid shows the range each player brings to the flop.':quality(node);
   $('warn').hidden=!q;$('warn').textContent=q;$('spot').textContent=end?T.street[node]?'Flop':'Hand over':spotName(node);$('end').innerHTML=end?ending(s):'';
-  $('legend').innerHTML=L.map((c,j)=>`<button data-go="${node}" data-c="${c}" class="${c==pick&&mode=='e'?'on':''}"><i class="sw" style="background:${colour(node,c)}"></i>${short(node,c,s)}<span class="num">${isFinite(t[j])?(t[j]*100).toFixed(1)+'%':'–'}</span></button>`).join('');
+  $('legend').innerHTML=L.map((c,j)=>`<button data-go="${node}" data-c="${c}" class="${c==pick&&mode=='e'?'on':''}"><i class="sw" style="background:${colour(node,c)}"></i>${short(node,c,s)}${NL(node,c)}<span class="num">${isFinite(t[j])?(t[j]*100).toFixed(1)+'%':'–'}</span></button>`).join('');
   const strat=pre&&view==A,m=mode=='e'&&!strat?'s':mode,live=[...new Set([...s.acted,...(A>=0?[A]:[])])].filter(p=>!s.out[p]),opp=live.filter(p=>p!=view);
   $('mode').innerHTML=(strat?btn('mode','e','EV',m=='e'):'')+btn('mode','q','Equity',m=='q')+btn('mode','s',strat?'Strategy':'Range',m=='s');
   $('unit').hidden=m!='e';$('unit').innerHTML=btn('unit','%','%',unit=='%')+btn('unit','$',M.cur||'$',unit=='$');
@@ -186,4 +189,8 @@ document.addEventListener('mouseover',e=>{const b=e.target.closest('[data-lock]'
   t.textContent=whyNot(+b.dataset.lock);t.hidden=false;const q=b.getBoundingClientRect();t.style.left=Math.max(8,Math.min(innerWidth-t.offsetWidth-8,q.left))+'px';t.style.top=(q.bottom+6+t.offsetHeight>innerHeight?q.top-t.offsetHeight-6:q.bottom+6)+'px'});
 addEventListener('scroll',()=>$('tip').hidden=true,{passive:true});
 addEventListener('keydown',e=>{if(e.key=='ArrowLeft'&&node){const a=path(node);go(a.at(-2),node)}if(e.key=='ArrowRight'&&pick>=0)go(pick)});
-const h0=+location.hash.slice(1);go(location.hash&&h0>=0&&h0<M.n&&OK[h0]?h0:M.start??M.root);
+const act=c=>{const e=edge(c);return T.eT[e]+'.'+T.eM[e]+'.'+Math.round(T.eA[e])};
+document.addEventListener('click',e=>{const a=e.target.closest('a.sw2');if(a)a.hash='p='+[Math.round(scrollY),hand,pick>=0&&T.par[pick]==node?act(pick):'',...path(node).slice(1).map(act)].join('/')});
+function arrive(){const m=location.hash.match(/^#p=(.*)$/);if(!m)return false;const[y,h,c,...w]=m[1].split('/');let i=0;for(const x of w){i=kids(i).find(k=>act(k)==x);if(i==null)return false}
+  if(!OK[i])return false;if(M.hands[+h])hand=+h;go(i,kids(i).find(k=>act(k)==c));const down=()=>scrollTo(0,+y);down();addEventListener('load',down);return true}
+const h0=+location.hash.slice(1);if(!arrive())go(location.hash&&h0>=0&&h0<M.n&&OK[h0]?h0:M.start??M.root);
